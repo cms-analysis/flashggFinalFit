@@ -44,6 +44,9 @@ if opt.inputConfig != '':
     options['lumi']         = lumiMap[_cfg['year']]
     options['batch']        = _cfg['batch']
     options['queue']        = _cfg['queue']
+    # Optional: shape required of the envelope functions (fTest --monotonic, --monotonicRange)
+    options['monotonic']      = _cfg.get('monotonic','none')
+    options['monotonicRange'] = _cfg.get('monotonicRange','')
 
     # Options from command line
     options['mode']                    = opt.mode
@@ -72,6 +75,17 @@ if options['cats'] == 'auto':
   options['cats'] = extractListOfCatsFromData(options['dataFile'])
 options['nCats'] = len(options['cats'].split(","))
 
+# Check the monotonic option: one value for all categories, or a dict {category: value} (missing categories: none)
+monotonicValues = ['none','falling','rising','either']
+_mono = options['monotonic'] if isinstance(options['monotonic'],dict) else {'all':options['monotonic']}
+for _k,_v in _mono.items():
+  if _v not in monotonicValues:
+    print(" --> [ERROR] monotonic: unknown value '%s' (allowed: %s). Leaving..."%(_v,", ".join(monotonicValues)))
+    sys.exit(1)
+  if isinstance(options['monotonic'],dict) and _k not in options['cats'].split(","):
+    print(" --> [ERROR] monotonic: category %s is not in the list of categories. Leaving..."%_k)
+    sys.exit(1)
+
 # Add dummy entries for procs and signalFitWSFile (used in old plotting script)
 options['signalFitWSFile'] = 'none'
 options['procs'] = 'none'
@@ -83,6 +97,7 @@ print(" --> Categories: %s"%options['cats'])
 print(" --> Extension: %s"%options['ext'])
 print(" --> Category offset: %g"%options['catOffset'])
 print(" --> Year: %s ::: Corresponds to intLumi = %s fb^-1"%(options['year'],options['lumi']))
+if options['monotonic'] != 'none': print(" --> Envelope shape requirement (monotonic): %s%s"%(options['monotonic'],", checked on [%s]"%options['monotonicRange'] if options['monotonicRange'] else ""))
 print("")
 print(" --> Job information:")
 print("     * Batch: %s"%options['batch'])

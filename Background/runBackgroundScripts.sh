@@ -20,6 +20,8 @@ BATCH=""
 QUEUE=""
 YEAR="2016"
 CATOFFSET=0
+MONOTONIC=""
+MONOTONICRANGE=""
 
 usage(){
 	echo "The script runs background scripts:"
@@ -43,6 +45,8 @@ echo "--isData) specified in fb^-{1} (default $DATA)) "
 echo "--unblind) specified in fb^-{1} (default $UNBLIND)) "
 echo "--batch) which batch system to use (None (''),HTCONDOR,IC) (default '$BATCH')) "
 echo "--queue) queue to submit jobs to (specific to batch))"
+echo "--monotonic) shape required of the envelope functions: none, falling, rising or either (fTest --monotonic)"
+echo "--monotonicRange) low,high range of the --monotonic check (default: the fit range)"
 }
 
 
@@ -50,7 +54,7 @@ echo "--queue) queue to submit jobs to (specific to batch))"
 
 
 # options may be followed by one colon to indicate they have a required argument
-if ! options=$(getopt -u -o hi:p:f: -l help,inputFile:,procs:,flashggCats:,ext:,catOffset:,fTestOnly,pseudoDataOnly,bkgPlotsOnly,pseudoDataDat:,sigFile:,seed:,intLumi:,year:,unblind,isData,batch:,queue: -- "$@")
+if ! options=$(getopt -u -o hi:p:f: -l help,inputFile:,procs:,flashggCats:,ext:,catOffset:,fTestOnly,pseudoDataOnly,bkgPlotsOnly,pseudoDataDat:,sigFile:,seed:,intLumi:,year:,unblind,isData,batch:,queue:,monotonic:,monotonicRange: -- "$@")
 then
 # something went wrong, getopt will put out an error message for us
 exit 1
@@ -78,6 +82,8 @@ case $1 in
 --unblind) UNBLIND=1;;
 --batch) BATCH=$2; shift;;
 --queue) QUEUE=$2; shift;;
+--monotonic) MONOTONIC=$2; shift;;
+--monotonicRange) MONOTONICRANGE=$2; shift;;
 
 (--) shift; break;;
 (-*) usage; echo "$0: error - unrecognized option $1" 1>&2; usage >> /dev/stderr; exit 1;;
@@ -157,6 +163,12 @@ FILE=$OUTDIR/pseudoData/pseudoWS.root
 fi
 if [ $ISDATA == 1 ]; then
 OPT=" --isData 1"
+fi
+if [ "$MONOTONIC" != "" ]; then
+OPT="$OPT --monotonic $MONOTONIC"
+fi
+if [ "$MONOTONICRANGE" != "" ]; then
+OPT="$OPT --monotonicRange $MONOTONICRANGE"
 fi
 
 echo " ./bin/fTest -i $FILE --saveMultiPdf $OUTDIR/CMS-HGG_multipdf_$EXT_$CATS.root  -D $OUTDIR/bkgfTest$DATAEXT -f $CATS $OPT --year $YEAR --catOffset $CATOFFSET"
