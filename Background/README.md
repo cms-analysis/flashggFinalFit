@@ -40,10 +40,16 @@ backgroundScriptCfg = {
 
   # Job submission options
   'batch':'IC', # [condor,SGE,IC,local]
-  'queue':'hep.q' # for condor e.g. microcentury
+  'queue':'hep.q', # for condor e.g. microcentury
+
+  # Optional: shape required of every envelope function (fTest --monotonic, --monotonicRange)
+  'monotonic':'none', # none, falling, rising or either; or a dict {category: value}, missing categories: none
+  'monotonicRange':'' # low,high of the check, e.g. '100,180' (default '': the fit range)
 
 }
 ```
+
+With `monotonic` set, a function enters the envelope only if, with its fitted parameters, it is monotonic as required (e.g. `falling`) over `monotonicRange`. This vetoes, for example, a Bernstein polynomial that turns up at the edge of the range. The fTest log lists each function that is vetoed and why. If no function passes in a category, fTest stops with an error instead of writing an empty envelope.
 
 The output is a ROOT file containing the `RooMultiPdf`'s for each analysis category in `outdir_{ext}`. These are your background models (which must be copied across to the `Combine` directory when you get to the final fits step). In addition the standard fTest plots are produced in the `outdir_{ext}/bkgfTest-Data` directory, where the numbering matches the `catOffset` for each category (see the submission scripts).
 

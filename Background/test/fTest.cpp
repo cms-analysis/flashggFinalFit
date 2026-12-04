@@ -514,6 +514,63 @@ void transferMacros(TFile *inFile, TFile *outFile){
     }
   }
 }
+// M o n o t o n i c   s h a p e   r e q u i r e m e n t   (--monotonic)
+// An envelope candidate is kept only if, with its fitted parameters, it has the required shape over the check range
+// (default: the whole range of the mass variable, i.e. the fit range, since that is where the envelope is used).
+enum MonotonicMode { kMonoNone, kMonoFalling, kMonoRising, kMonoEither };
+
+MonotonicMode parseMonotonicMode(const string &s){
+  if (s == "none") return kMonoNone;
+  if (s == "falling" || s == "decreasing") return kMonoFalling;
+  if (s == "rising" || s == "increasing") return kMonoRising;
+  if (s == "either" || s == "monotonic") return kMonoEither;
+  cerr << "[ERROR] --monotonic: unknown value '" << s << "' (allowed: none, falling, rising, either)" << endl;
+  exit(1);
+}
+
+const char* monotonicModeName(MonotonicMode mode){
+  if (mode == kMonoFalling) return "falling";
+  if (mode == kMonoRising) return "rising";
+  if (mode == kMonoEither) return "either";
+  return "none";
+}
+
+// True if the pdf, with its current parameter values, is monotonic as required on [low, high], evaluated at nPoints+1
+// equally spaced points. Changes against the required direction below a relative 1e-9 (rounding) are ignored, so a flat
+// function passes every mode. On failure, `why` gives the largest rise (fall) between two points and where it happens.
+bool passesMonotonic(RooAbsPdf &pdf, RooRealVar &x, MonotonicMode mode, double low, double high, string &why, int nPoints = 1000){
+  why = "";
+  if (mode == kMonoNone) return true;
+  const double tol = 1e-9;
+  const double x0 = x.getVal();
+  RooArgSet normSet(x);
+  vector<double> xs(nPoints + 1), v(nPoints + 1);
+  for (int i = 0; i <= nPoints; i++) {
+    xs[i] = low + i * (high - low) / nPoints;
+    x.setVal(xs[i]);
+    v[i] = pdf.getVal(normSet);
+  }
+  x.setVal(x0);
+  double maxRise = 0., maxFall = 0.;
+  int iMin = 0, iMax = 0, r0 = 0, r1 = 0, f0 = 0, f1 = 0;
+  for (int i = 1; i <= nPoints; i++) {
+    if (v[i - 1] < v[iMin]) iMin = i - 1;
+    if (v[i - 1] > v[iMax]) iMax = i - 1;
+    double rise = (v[i] - v[iMin]) / TMath::Max(TMath::Abs(v[iMin]), 1e-300);
+    double fall = (v[iMax] - v[i]) / TMath::Max(TMath::Abs(v[iMax]), 1e-300);
+    if (rise > maxRise) { maxRise = rise; r0 = iMin; r1 = i; }
+    if (fall > maxFall) { maxFall = fall; f0 = iMax; f1 = i; }
+  }
+  const bool falling = (maxRise <= tol), rising = (maxFall <= tol);
+  const bool ok = (mode == kMonoFalling) ? falling : (mode == kMonoRising) ? rising : (falling || rising);
+  if (!ok) {
+    if (mode != kMonoRising) why += Form("rises by %.3g%% from %s = %g to %g", 100. * maxRise, x.GetName(), xs[r0], xs[r1]);
+    if (mode == kMonoEither) why += " and ";
+    if (mode != kMonoFalling) why += Form("falls by %.3g%% from %s = %g to %g", 100. * maxFall, x.GetName(), xs[f0], xs[f1]);
+  }
+  return ok;
+}
+
 int getBestFitFunction(RooMultiPdf *bkg, RooDataSet *data, RooCategory *cat, bool silent=false){
 
 
@@ -615,6 +672,8 @@ int main(int argc, char* argv[]){
   string flashggCatsStr_;
   vector<string> flashggCats_;
  bool isData_ =0;
+  string monotonicStr;
+  string monotonicRangeStr;
 
   po::options_description desc("Allowed options");
   desc.add_options()
@@ -634,6 +693,8 @@ int main(int argc, char* argv[]){
 		("flashggCats,f", po::value<string>(&flashggCatsStr_)->default_value("UntaggedTag_0,UntaggedTag_1,UntaggedTag_2,UntaggedTag_3,UntaggedTag_4,VBFTag_0,VBFTag_1,VBFTag_2,TTHHadronicTag,TTHLeptonicTag,VHHadronicTag,VHTightTag,VHLooseTag,VHEtTag"),       "Flashgg category names to consider")
     ("year", po::value<string>(&year_)->default_value("2016"),       "Dataset year")
     ("catOffset", po::value<int>(&catOffset)->default_value(0),       "Category numbering scheme offset")
+    ("monotonic", po::value<string>(&monotonicStr)->default_value("none"),                       "Shape required of every envelope function (with its fitted parameters) over --monotonicRange: none, falling, rising or either (monotonic in one direction or the other). One value for all categories, or a comma-separated list with one value per category")
+    ("monotonicRange", po::value<string>(&monotonicRangeStr)->default_value(""),                   "Range low,high of the --monotonic check (default: the range of the mass variable, i.e. the fit range)")
     ("verbose,v",                                                                               "Run with more output")
   ;
   po::variables_map vm;
@@ -663,6 +724,23 @@ int main(int argc, char* argv[]){
 	
 	ncats= flashggCats_.size();
 
+	}
+
+	// --monotonic: one mode for all categories, or one per category
+	vector<string> monotonicVec;
+	split(monotonicVec, monotonicStr, boost::is_any_of(","));
+	vector<MonotonicMode> monotonicModes;
+	for (const auto& m : monotonicVec) monotonicModes.push_back(parseMonotonicMode(m));
+	if (monotonicModes.size() != 1 && (int)monotonicModes.size() != ncats) {
+		cerr << "[ERROR] --monotonic has " << monotonicModes.size() << " values: give one, or one per category (" << ncats << "). Exiting." << endl;
+		exit(1);
+	}
+	bool anyMonotonic = false;
+	for (const auto& m : monotonicModes) if (m != kMonoNone) anyMonotonic = true;
+	vector<string> monotonicRangeVec;
+	if (!monotonicRangeStr.empty()) {
+		split(monotonicRangeVec, monotonicRangeStr, boost::is_any_of(","));
+		if (monotonicRangeVec.size() != 2) { cerr << "[ERROR] --monotonicRange must be low,high. Exiting." << endl; exit(1); }
 	}
 
   if(verbose) std::cout << "[INFO] SaveMultiPdf? " << saveMultiPdf << std::endl;
@@ -736,6 +814,18 @@ int main(int argc, char* argv[]){
 	std:: cout << "[INFO] Got mass from ws " << mass << std::endl;
 	pdfsModel.setObsVar(mass);
 	double upperEnvThreshold = 0.1; // upper threshold on delta(chi2) to include function in envelope (looser than truth function)
+	// --monotonicRange: by default the range of the mass variable, i.e. the fit range
+	double monoLow = mass->getMin(), monoHigh = mass->getMax();
+	if (!monotonicRangeVec.empty()) {
+		monoLow = boost::lexical_cast<double>(monotonicRangeVec[0]);
+		monoHigh = boost::lexical_cast<double>(monotonicRangeVec[1]);
+		if (!(monoHigh > monoLow)) { cerr << "[ERROR] --monotonicRange: need low < high. Exiting." << endl; exit(1); }
+	}
+	if (anyMonotonic && (monoLow < mass->getMin() - 1e-9 || monoHigh > mass->getMax() + 1e-9)) {
+		cerr << "[ERROR] --monotonic check range [" << monoLow << ", " << monoHigh << "] is outside the range of " << mass->GetName() << " [" << mass->getMin() << ", " << mass->getMax() << "]. Exiting." << endl;
+		exit(1);
+	}
+	if (anyMonotonic) cout << "[INFO] Envelope shape requirement (--monotonic): " << monotonicStr << ", checked on [" << monoLow << ", " << monoHigh << "]" << endl;
 
 	fprintf(resFile,"Truth Model & d.o.f & $\\Delta NLL_{N+1}$ & $p(\\chi^{2}>\\chi^{2}_{(N\\rightarrow N+1)})$ \\\\\n");
 	fprintf(resFile,"\\hline\n");
@@ -751,6 +841,7 @@ int main(int argc, char* argv[]){
 	//if (isFlashgg_) ext = Form("13TeV_%d",year_);
 	for (int cat=startingCategory; cat<ncats; cat++){
 
+		MonotonicMode catMono = (monotonicModes.size() == 1) ? monotonicModes[0] : monotonicModes[cat];
 		map<string,int> choices;
 		map<string,std::vector<int> > choices_envelope;
 		map<string,RooAbsPdf*> pdfs;
@@ -911,7 +1002,11 @@ int main(int argc, char* argv[]){
 
 						if ((prob < upperEnvThreshold) ) { // Looser requirements for the envelope
 
-							if (gofProb > 0.01 || order == truthOrder ) {  // Good looking fit or one of our regular truth functions
+							string monoWhy;
+							if (!passesMonotonic(*bkgPdf, *mass, catMono, monoLow, monoHigh, monoWhy)) {
+								std::cout << "[INFO] Not adding to Envelope " << bkgPdf->GetName() << " (--monotonic " << monotonicModeName(catMono) << ": " << monoWhy << ")" << std::endl;
+							}
+							else if (gofProb > 0.01 || order == truthOrder ) {  // Good looking fit or one of our regular truth functions
 
 								std::cout << "[INFO] Adding to Envelope " << bkgPdf->GetName() << " "<< gofProb 
 									<< " 2xNLL + c is " << myNll + bkgPdf->getVariables()->getSize() <<  std::endl;
@@ -957,6 +1052,12 @@ int main(int argc, char* argv[]){
 			} else {
 				catindexname = Form("pdfindex_%d_%s",(cat+catOffset),ext.c_str());
 				catname = Form("cat%d",(cat+catOffset));
+			}
+			if (storedPdfs.getSize() == 0) {
+				cerr << "[ERROR] " << catname << ": no function passed the envelope requirements";
+				if (catMono != kMonoNone) cerr << " (--monotonic " << monotonicModeName(catMono) << " on [" << monoLow << ", " << monoHigh << "])";
+				cerr << ", so there is no MultiPdf to build. Exiting." << endl;
+				exit(1);
 			}
 			RooCategory catIndex(catindexname.c_str(),"c");
 			RooMultiPdf *pdf = new RooMultiPdf(Form("CMS_hgg_%s_%s_bkgshape",catname.c_str(),ext.c_str()),"all pdfs",catIndex,storedPdfs);

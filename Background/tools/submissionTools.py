@@ -37,6 +37,15 @@ def writeCondorSub(_file,_exec,_queue,_nJobs,_jobOpts,doHoldOnFailure=True,doPer
   _file.write("queue %g"%_nJobs)
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+# fTest options for the shape required of the envelope functions in category _cat (none: no options)
+def monotonicOpts(_opts,_cat):
+  _mono = _opts.get('monotonic','none')
+  if isinstance(_mono,dict): _mono = _mono.get(_cat,'none')
+  if _mono == 'none': return ""
+  _o = " --monotonic %s"%_mono
+  if _opts.get('monotonicRange',''): _o += " --monotonicRange %s"%_opts['monotonicRange']
+  return _o
+
 def writeSubFiles(_opts):
   # Make directory to store sub files
   if not os.path.isdir("%s/outdir_%s"%(bwd__,_opts['ext'])): os.system("mkdir %s/outdir_%s"%(bwd__,_opts['ext']))
@@ -60,6 +69,7 @@ def writeSubFiles(_opts):
         co = _opts['catOffset']+cidx
         _f.write("if [ $1 -eq %g ]; then\n"%cidx)
         _cmd = "%s/runBackgroundScripts.sh -i %s -p %s -f %s --ext %s --catOffset %g --intLumi %s --year %s --batch %s --queue %s --sigFile %s --isData --fTest"%(bwd__,_opts['dataFile'],_opts['procs'],c,_opts['ext'],co,_opts['lumi'],_opts['year'],_opts['batch'],_opts['queue'],_opts['signalFitWSFile'])
+        _cmd += monotonicOpts(_opts,c)
         _f.write("  %s\n"%_cmd)
         _f.write("fi\n")
       
@@ -86,6 +96,7 @@ def writeSubFiles(_opts):
         _f = open("%s/%s_%s.sh"%(_jobdir,_executable,c),"w")
         writePreamble(_f)
         _cmd = "%s/runBackgroundScripts.sh -i %s -p %s -f %s --ext %s --catOffset %g --intLumi %s --year %s --batch %s --queue %s --sigFile %s --isData --fTest"%(bwd__,_opts['dataFile'],_opts['procs'],c,_opts['ext'],co,_opts['lumi'],_opts['year'],_opts['batch'],_opts['queue'],_opts['signalFitWSFile'])
+        _cmd += monotonicOpts(_opts,c)
         _f.write("%s\n"%_cmd)
         _f.close()
         os.system("chmod 775 %s/%s_%s.sh"%(_jobdir,_executable,c))
