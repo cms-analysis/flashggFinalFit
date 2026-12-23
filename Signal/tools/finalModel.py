@@ -78,7 +78,8 @@ def initialiseXSBR():
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~   
 class FinalModel:
   # Constructor
-  def __init__(self,_ssfMap,_proc,_cat,_ext,_year,_sqrts,_datasets,_xvar,_MH,_MHLow,_MHHigh,_massPoints,_xsbrMap,_procSyst,_scales,_scalesCorr,_scalesGlobal,_smears,_doVoigtian,_useDCB,_skipVertexScenarioSplit,_skipSystematics):
+  def __init__(self,_inputParquetFile,_ssfMap,_proc,_cat,_ext,_year,_sqrts,_datasets,_xvar,_MH,_MHLow,_MHHigh,_massPoints,_xsbrMap,_procSyst,_scales,_scalesCorr,_scalesGlobal,_smears,_doVoigtian,_useDCB,_skipVertexScenarioSplit,_skipSystematics,_useTestEventsForEfficiency):
+    self.inputParquetFile = _inputParquetFile
     self.ssfMap = _ssfMap
     self.proc = _proc
     self.procSyst = _procSyst # Signal process used for systematics (useful for low stat cases)
@@ -107,6 +108,7 @@ class FinalModel:
     self.doVoigtian = _doVoigtian
     if self.doVoigtian: self.GammaH = ROOT.RooRealVar("GammaH","GammaH",0.004,0.,5.)
     self.skipVertexScenarioSplit = _skipVertexScenarioSplit
+    self.useTestEventsForEfficiency = _useTestEventsForEfficiency
     self.verbose = True
     # Dict to store objects
     self.Splines = od()
@@ -153,10 +155,26 @@ class FinalModel:
     # In HiggsDNA, eff x acc = sum of weights
     # Loop over mass points  
     ea, mh = [], []
-    for mp in self.massPoints.split(","):
-      mh.append(float(mp))
-      sumw = self.datasets[mp].sumEntries()
-      ea.append(sumw) 
+    if self.useTestEventsForEfficiency:
+      for mp in self.massPoints.split(","):
+        mh.append(float(mp))
+        # Open parquet file
+        df = pandas.read_parquet(self.inputParquetFile)
+        mask_for_finalfits = (df['is_for_finalfits'] == 1)
+        mask_cat = (df['category'] == self.cat) 
+        # Check edge case: no events in mask_for_finalfits
+        # Just use all events (this only happens for very small contributions)
+        if df[mask_for_finalfits]['weight'].sum() <= 0:
+          sumw = df[mask_cat]['weight'].sum()
+        else:
+          # Normalise so same sum of weights after preselection
+          sumw = df[mask_for_finalfits*mask_cat]['weight'].sum() * (df['weight'].sum()/df[mask_for_finalfits]['weight'].sum())
+        ea.append(sumw)
+    else:
+      for mp in self.massPoints.split(","):
+        mh.append(float(mp))
+        sumw = self.datasets[mp].sumEntries()
+        ea.append(sumw) 
     # If single mass point then add MHLow and MHHigh dummy points for constant ea
     if len(ea) == 1: ea, mh = [ea[0],ea[0],ea[0]], [float(self.MHLow),mh[0],float(self.MHHigh)]
     # Convert to numpy arrays and make spline

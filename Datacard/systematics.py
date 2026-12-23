@@ -174,22 +174,27 @@ experimental_systematics = [
                 {'name':'Tau_EnergyScale','title':'CMS_scale_t_13p6TeV','type':'factory','prior':'lnN','correlateAcrossYears':1},
                 # Weight based
                 {'name':'weight_ElectronIdLooseSF','title':'CMS_eff_e_id_13p6TeV','type':'factory','prior':'lnN','correlateAcrossYears':1},
-                {'name':'weight_ElectronIdRecoSF','title':'CMS_eff_e_reco_13p6TeV','type':'factory','prior':'lnN','correlateAcrossYears':1},
+                {'name':'weight_ElectronRecoSF','title':'CMS_eff_e_reco_13p6TeV','type':'factory','prior':'lnN','correlateAcrossYears':1},
                 {'name':'weight_ElectronVetoSF','title':'CMS_eff_g_CSEV_13p6TeV','type':'factory','prior':'lnN','correlateAcrossYears':1},
                 {'name':'weight_NUM_TightPFIso_DEN_MediumID','title':'CMS_eff_m_13p6TeV','type':'factory','prior':'lnN','correlateAcrossYears':1},
                 {'name':'weight_Pileup','title':'CMS_pileup_13p6TeV','type':'factory','prior':'lnN','correlateAcrossYears':1},
                 {'name':'weight_PreselSF','title':'CMS_eff_g_PreselSF_13p6TeV','type':'factory','prior':'lnN','correlateAcrossYears':0},
                 {'name':'weight_TriggerSF','title':'CMS_eff_g_trigger','type':'factory','prior':'lnN','correlateAcrossYears':0},
                 {'name':'weight_Tau_ID','title':'CMS_eff_t_13p6TeV','type':'factory','prior':'lnN','correlateAcrossYears':0},
-                {'name':'weight_bTagSF_sys_cferr1','title':'CMS_btag_fullShape_cferr1','type':'factory','prior':'lnN','correlateAcrossYears':1},
-                {'name':'weight_bTagSF_sys_cferr2','title':'CMS_btag_fullShape_cferr2','type':'factory','prior':'lnN','correlateAcrossYears':1},
-                {'name':'weight_bTagSF_sys_hf','title':'CMS_btag_fullShape_hf','type':'factory','prior':'lnN','correlateAcrossYears':1},
-                {'name':'weight_bTagSF_sys_hfstats1','title':'CMS_btag_fullShape_hfstats1','type':'factory','prior':'lnN','correlateAcrossYears':0},
-                {'name':'weight_bTagSF_sys_hfstats2','title':'CMS_btag_fullShape_hfstats2','type':'factory','prior':'lnN','correlateAcrossYears':0},
-                {'name':'weight_bTagSF_sys_jes','title':'CMS_btag_jes','type':'factory','prior':'lnN','correlateAcrossYears':1},
-                {'name':'weight_bTagSF_sys_lf','title':'CMS_btag_fullShape_lf','type':'factory','prior':'lnN','correlateAcrossYears':1},
-                {'name':'weight_bTagSF_sys_lfstats1','title':'CMS_btag_fullShape_lfstats1','type':'factory','prior':'lnN','correlateAcrossYears':0},
-                {'name':'weight_bTagSF_sys_lfstats2','title':'CMS_btag_fullShape_lfstats2','type':'factory','prior':'lnN','correlateAcrossYears':0}
+                {'name':'weight_bTagSFbc_sys_YEAR','title':'CMS_btag_fixedWP_bc_uncorrelated','type':'factory','prior':'lnN','correlateAcrossYears':0},
+                {'name':'weight_bTagSFbc_sys_correlated','title':'CMS_btag_fixedWP_bc_correlated','type':'factory','prior':'lnN','correlateAcrossYears':1},
+                {'name':'weight_bTagSFlight_sys_YEAR','title':'CMS_btag_fixedWP_light_uncorrelated','type':'factory','prior':'lnN','correlateAcrossYears':0},
+                {'name':'weight_bTagSFlight_sys_correlated','title':'CMS_btag_fixedWP_light_correlated','type':'factory','prior':'lnN','correlateAcrossYears':1},
+
+                #{'name':'weight_bTagSF_sys_cferr1','title':'CMS_btag_fullShape_cferr1','type':'factory','prior':'lnN','correlateAcrossYears':1},
+                #{'name':'weight_bTagSF_sys_cferr2','title':'CMS_btag_fullShape_cferr2','type':'factory','prior':'lnN','correlateAcrossYears':1},
+                #{'name':'weight_bTagSF_sys_hf','title':'CMS_btag_fullShape_hf','type':'factory','prior':'lnN','correlateAcrossYears':1},
+                #{'name':'weight_bTagSF_sys_hfstats1','title':'CMS_btag_fullShape_hfstats1','type':'factory','prior':'lnN','correlateAcrossYears':0},
+                #{'name':'weight_bTagSF_sys_hfstats2','title':'CMS_btag_fullShape_hfstats2','type':'factory','prior':'lnN','correlateAcrossYears':0},
+                #{'name':'weight_bTagSF_sys_jes','title':'CMS_btag_jes','type':'factory','prior':'lnN','correlateAcrossYears':1},
+                #{'name':'weight_bTagSF_sys_lf','title':'CMS_btag_fullShape_lf','type':'factory','prior':'lnN','correlateAcrossYears':1},
+                #{'name':'weight_bTagSF_sys_lfstats1','title':'CMS_btag_fullShape_lfstats1','type':'factory','prior':'lnN','correlateAcrossYears':0},
+                #{'name':'weight_bTagSF_sys_lfstats2','title':'CMS_btag_fullShape_lfstats2','type':'factory','prior':'lnN','correlateAcrossYears':0}
               ]
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

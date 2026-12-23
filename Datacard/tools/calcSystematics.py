@@ -80,6 +80,8 @@ def factoryType(d,s):
 
     if ("%sUp"%s['name'] in columns)&("%sDown"%s['name'] in columns):
         return "a_w"
+    elif "YEAR" in s['name']:
+        return "a_w"
     elif s['name'] in columns:
         return "s_w"
     
@@ -122,10 +124,17 @@ def calcSystYields(inputFile, systFactoryTypes, proc="GG2H_0J_PTH_0_10", year='2
   for s,f in systFactoryTypes.items():
     if f == "a_h": continue
     elif f == "a_w":
-      if( "%sUp"%s not in columns )|( "%sDown"%s not in columns ):
-        systToSkip.append(s)
-        print(" --> [%s] Weight in nominal parquet for systematic (%s) does not exist for (%s,%s). %s"%(errMessage,s,proc,year,errString))
-        if not ignoreWarnings: sys.exit(1) 
+      if "YEAR" in s:
+        s_rename = re.sub("YEAR", year, s)
+        if( "%sUp"%s_rename not in columns )|( "%sDown"%s_rename not in columns ):
+          systToSkip.append(s)
+          print(" --> [%s] Weight in nominal parquet for systematic (%s) does not exist for (%s,%s). %s"%(errMessage,s,proc,year,errString))
+          if not ignoreWarnings: sys.exit(1) 
+      else:
+        if( "%sUp"%s not in columns )|( "%sDown"%s not in columns ):
+          systToSkip.append(s)
+          print(" --> [%s] Weight in nominal parquet for systematic (%s) does not exist for (%s,%s). %s"%(errMessage,s,proc,year,errString))
+          if not ignoreWarnings: sys.exit(1) 
     else:
       if s not in columns:
         systToSkip.append(s)
@@ -143,8 +152,13 @@ def calcSystYields(inputFile, systFactoryTypes, proc="GG2H_0J_PTH_0_10", year='2
         systYields["%s_up"%s] = df_subset['weight'].sum()
         systYields["%s_down"%s] = df_subset['weight'].sum()
       else:
-        systYields["%s_up"%s] = df_subset['%sUp'%s].sum()
-        systYields["%s_down"%s] = df_subset['%sDown'%s].sum()
+        if "YEAR" in s:
+          s_rename =  re.sub("YEAR", year, s)
+          systYields["%s_up"%s] = df_subset['%sUp'%s_rename].sum()
+          systYields["%s_down"%s] = df_subset['%sDown'%s_rename].sum()          
+        else:
+          systYields["%s_up"%s] = df_subset['%sUp'%s].sum()
+          systYields["%s_down"%s] = df_subset['%sDown'%s].sum()
 
     else:
       if s in systToSkip:

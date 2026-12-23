@@ -47,6 +47,7 @@ def get_options():
   # For systematics
   parser.add_option('--skipSystematics', dest='skipSystematics', default=False, action="store_true", help="Skip shape systematics in signal model")
   parser.add_option('--useDiagonalProcForSyst', dest='useDiagonalProcForSyst', default=False, action="store_true", help="Use diagonal process for systematics (requires diagonal mapping produced by getDiagProc script)")
+  parser.add_option('--useTestEventsForEfficiency', dest='useTestEventsForEfficiency', default=False, action="store_true", help="Use only events with is_for_finalfits=1 for efficiency calculation")
   parser.add_option("--scales", dest='scales', default='', help="Photon shape systematics: scales")
   parser.add_option("--scalesCorr", dest='scalesCorr', default='', help='Photon shape systematics: scalesCorr')
   parser.add_option("--scalesGlobal", dest='scalesGlobal', default='', help='Photon shape systematics: scalesGlobal')
@@ -87,6 +88,14 @@ if opt.year in ['2024', '2025']:
     rMap['procRVMap']["RECO_TH_tH_had_res0"] = "THQ2HQQ_FID"
     rMap['procRVMap']["RECO_TH_tH_had_res1"] = "THQ2HQQ_FID"
     rMap['procRVMap']["RECO_TH_tH_lep"] = "THQ2HLNU_FID"
+    rMap['procRVMap']["RECO_TH_0l"] = "THQ2HQQ_FID"
+    rMap['procRVMap']["RECO_TH_1l"] = "THQ2HLNU_FID"
+    rMap['procRVMap']["RECO_TH_GE1l"] = "THQ2HLNU_FID"
+    rMap['procRVMap']["RECO_TH_0l_pur0"] = "THQ2HQQ_FID"
+    rMap['procRVMap']["RECO_TH_0l_pur1"] = "THQ2HQQ_FID"
+    rMap['procRVMap']["RECO_TH_GE1l_pur0"] = "THQ2HLNU_FID"
+    rMap['procRVMap']["RECO_TH_GE1l_pur1"] = "THQ2HLNU_FID"
+
 
 # Load XSBR map
 if opt.analysis not in globalXSBRMap:
@@ -329,7 +338,8 @@ if not opt.skipVertexScenarioSplit:
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 # FINAL MODEL: construction
 print("\n --> Constructing final model")
-fm = FinalModel(ssfMap,opt.proc,opt.cat,opt.ext,opt.year,sqrts__,nominalDatasets,xvar,MH,MHLow,MHHigh,opt.massPoints,xsbrMap,procSyst,opt.scales,opt.scalesCorr,opt.scalesGlobal,opt.smears,opt.doVoigtian,opt.useDCB,opt.skipVertexScenarioSplit,opt.skipSystematics)
+inputParquetFile = "%s/events__%s.parquet"%(opt.inputWSDir,opt.proc)
+fm = FinalModel(inputParquetFile,ssfMap,opt.proc,opt.cat,opt.ext,opt.year,sqrts__,nominalDatasets,xvar,MH,MHLow,MHHigh,opt.massPoints,xsbrMap,procSyst,opt.scales,opt.scalesCorr,opt.scalesGlobal,opt.smears,opt.doVoigtian,opt.useDCB,opt.skipVertexScenarioSplit,opt.skipSystematics,opt.useTestEventsForEfficiency)
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 # SAVE: to output workspace
